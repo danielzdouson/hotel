@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  HOTEL_OWNER
+  CUSTOMER
+}
+
+enum HotelStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CREDIT_CARD
+  DEBIT_CARD
+  PAYPAL
+  BANK_TRANSFER
+  CASH
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      UserRole @default(CUSTOMER)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  hotels   Hotel[]
+  bookings Booking[]
+  reviews  Review[]
+
+  @@map("users")
+}
+
+model Hotel {
+  id          Int         @id @default(autoincrement())
+  ownerId     Int         @map("owner_id")
+  name        String
+  description String?     @db.Text
+  location    String
+  address     String
+  status      HotelStatus @default(PENDING)
+  images      Json?       // Array of image URLs
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  // Relations
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  rooms Room[]
+  reviews Review[]
+
+  @@index([location])
+  @@index([ownerId])
+  @@map("hotels")
+}
+
+model Room {
+  id           Int      @id @default(autoincrement())
+  hotelId      Int      @map("hotel_id")
+  name         String
+  description  String?  @db.Text
+  pricePerNight Decimal @map("price_per_night") @db.Decimal(10, 2)
+  capacity     Int
+  totalUnits   Int      @map("total_units")
+  amenities    Json?    // Array of amenities
+  images       Json?    // Array of image URLs
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  hotel    Hotel     @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@index([hotelId])
+  @@index([pricePerNight])
+  @@map("rooms")
+}
+
+model Booking {
+  id           Int           @id @default(autoincrement())
+  userId       Int           @map("user_id")
+  roomId       Int           @map("room_id")
+  checkInDate  DateTime      @map("check_in_date")
+  checkOutDate DateTime      @map("check_out_date")
+  totalPrice   Decimal       @map("total_price") @db.Decimal(10, 2)
+  status       BookingStatus @default(CONFIRMED)
+  guestCount   Int           @map("guest_count")
+  specialRequests String?    @map("special_requests") @db.Text
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room    Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  payment Payment?
+
+  @@index([roomId])
+  @@index([userId])
+  @@index([checkInDate])
+  @@index([checkOutDate])
+  @@index([status])
+  @@index([roomId, checkInDate, checkOutDate])
+  @@map("bookings")
+}
+
+model Payment {
+  id            Int           @id @default(autoincrement())
+  bookingId     Int           @unique @map("booking_id")
+  amount        Decimal       @db.Decimal(10, 2)
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  transactionId String?       @map("transaction_id")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@index([status])
+  @@map("payments")
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  hotelId   Int      @map("hotel_id")
+  rating    Int
+  comment   String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hotel Hotel @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+
+  @@index([hotelId])
+  @@index([userId])
+  @@index([rating])
+  @@unique([userId, hotelId])
+  @@map("reviews")
+}
